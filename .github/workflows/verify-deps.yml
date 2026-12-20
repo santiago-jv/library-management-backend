@@ -1,0 +1,21 @@
+name: Verify the dependency update
+on:
+  push:
+    branches: [maintenance/verify-deps-20261220]
+    paths: ['.github/workflows/verify-deps.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    timeout-minutes: 8
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check the affected component
+        shell: bash
+        run: |
+          cd crud-books-microservice
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
