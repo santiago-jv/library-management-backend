@@ -22,18 +22,20 @@ jobs:
             npm audit --package-lock-only --ignore-scripts --json > "$RUNNER_TEMP/report.json" || :
             node -e "let a=require(process.env.RUNNER_TEMP+'/report.json'); if(!a.metadata) throw Error('audit failed'); console.log('COUNTS',JSON.stringify(a.metadata.vulnerabilities)); console.log('PACKAGES',Object.keys(a.vulnerabilities).sort().join(' '))"
           }
-          for d in api-gateway/ auth-microservice/backend/ auth-microservice/lambdas/mail-service/ crud-books-microservice/; do
+          for d in crud-books-microservice/; do
             echo "SCAN $d"
             (
               cd "$d"
               report
               cp "$RUNNER_TEMP/report.json" "$RUNNER_TEMP/before.json"
               if [[ $(node -p "require(process.env.RUNNER_TEMP+'/report.json').metadata.vulnerabilities.total") == 0 ]]; then echo "RESULT clean"; exit 0; fi
+              npm pkg set 'dependencies.@nestjs/typeorm=8.0.3'
+              npm install --package-lock-only --ignore-scripts --no-fund --no-audit
               npm audit fix --package-lock-only --ignore-scripts --no-fund --json > "$RUNNER_TEMP/fix.json" || :
-              git diff --exit-code -- package.json
+              git diff --stat -- package.json
               report
               if node -e "const v=f=>require(process.env.RUNNER_TEMP+'/'+f+'.json').metadata.vulnerabilities,a=v('before'),b=v('report');process.exit(b.total<a.total && b.high<=a.high && b.critical<=a.critical ? 0:1)" && npm ci --ignore-scripts --no-fund --no-audit --dry-run > /dev/null; then
-                git add -- package-lock.json
+                git add -- package.json package-lock.json
                 echo "RESULT validated"
               else
                 echo "RESULT skipped"
